@@ -9,7 +9,7 @@ import type { NextRequest } from 'next/server'
 // accidentally exempt a future unrelated route sharing one of these
 // extensions.
 const PUBLIC_ASSET_PATHS = new Set([
-  '/logo-evacuation.png', '/logo-fire-audits.png',
+  '/logo-evacuation.png', '/logo-fire-audits.png', '/logo-redmen.png',
   '/file.svg', '/globe.svg', '/next.svg', '/vercel.svg', '/window.svg',
 ])
 
