@@ -2,10 +2,19 @@
 import { useSession, signOut } from 'next-auth/react'
 import { usePathname } from 'next/navigation'
 import Image from 'next/image'
+import { useOperationBrand } from './OperationBrand'
+
+const logos = {
+  1: { src: '/logo-redmen.png', alt: 'Redmen Fire Protection Management', width: 439, height: 169 },
+  10: { src: '/logo-evacuation.png', alt: 'Adair Evacuation Consultants', width: 1535, height: 591 },
+  8: { src: '/logo-fire-audits.png', alt: 'Adair Fire Audits & Certification', width: 1500, height: 425 },
+} as const
 
 export default function UserBar() {
   const { data: session } = useSession()
   const pathname = usePathname()
+  const { operation } = useOperationBrand()
+  const logo = logos[operation]
 
   if (!session || pathname === '/login') return null
 
@@ -19,20 +28,20 @@ export default function UserBar() {
         </div>
       </div>
       <div className="masthead-logos">
-        <Image
-          src="/logo-evacuation.png"
-          alt="Adair Evacuation Consultants"
-          width={140}
-          height={40}
-          className="h-9 w-auto object-contain"
-        />
-        <Image
-          src="/logo-fire-audits.png"
-          alt="Adair Fire Audits & Certification"
-          width={120}
-          height={40}
-          className="h-8 w-auto object-contain"
-        />
+        {operation === 1 ? (
+          <div className="masthead-redmen">
+            <Image src={logo.src} alt={logo.alt} width={logo.width} height={logo.height} />
+            <Image src={logo.src} alt="" aria-hidden="true" width={logo.width} height={logo.height} className="masthead-redmen-white" />
+          </div>
+        ) : (
+          <Image
+            src={logo.src}
+            alt={logo.alt}
+            width={logo.width}
+            height={logo.height}
+            className="masthead-logo"
+          />
+        )}
       </div>
       <div className="masthead-account">
         <span className="masthead-account-label">SIGNED IN</span>

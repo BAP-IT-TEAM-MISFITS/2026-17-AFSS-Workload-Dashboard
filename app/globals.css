@@ -80,12 +80,12 @@ body {
 .masthead-title { font-size: 1.15rem; font-weight: 800; letter-spacing: -.04em; line-height: 1.2; }
 .masthead-logos {
   justify-content: center;
-  gap: 1rem;
-  padding: .4rem .8rem;
-  border-radius: .85rem;
-  background: rgba(255,255,255,.95);
-  box-shadow: 0 6px 20px rgba(15, 23, 42, .18);
+  min-width: 0;
 }
+.masthead-logo { display: block; width: auto; max-width: min(100%, 16rem); height: 4rem; object-fit: contain; filter: brightness(1.6); }
+.masthead-redmen { position: relative; width: 10.4rem; height: 4rem; }
+.masthead-redmen img { position: absolute; width: 100%; height: 100%; object-fit: contain; }
+.masthead-redmen-white { filter: brightness(0) invert(1); clip-path: polygon(49% 0, 100% 0, 100% 74%, 49% 74%); }
 .masthead-account { justify-self: end; gap: .8rem; min-width: 0; font-size: .72rem; }
 .masthead-account-label { display: none; }
 .masthead-signout {
@@ -250,8 +250,8 @@ body {
   .masthead-title { font-size: 1rem; }
   .masthead-account { max-width: 7.5rem; }
   .masthead-account > span:not(.masthead-account-label) { display: none; }
-  .masthead-logos { padding: .3rem .5rem; gap: .5rem; }
-  .masthead-logos img { max-width: 38vw; }
+  .masthead-logo { max-width: 45vw; height: 3rem; }
+  .masthead-redmen { width: 7.8rem; height: 3rem; }
   .workspace-heading { align-items: flex-start; flex-direction: column; padding: .8rem 1rem; }
 }
 

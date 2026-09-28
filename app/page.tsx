@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
+import { useOperationBrand } from "./components/OperationBrand";
 
 const COMPANIES = [
   { id: 1,  label: "REDMEN OPERATION" },
@@ -305,6 +306,7 @@ function jobToRow(job: RawJob): string[] {
 }
 
 export default function BacklogPage() {
+  const { setOperation } = useOperationBrand();
   const [view,        setView]        = useState<ViewId>(1);
   const [stage,       setStage]       = useState<Stage>("Pending");
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -314,6 +316,11 @@ export default function BacklogPage() {
   const [error,       setError]       = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [refreshing,  setRefreshing]  = useState(false);
+
+  useEffect(() => {
+    setOperation(view === 10 ? 10 : view === 8 || view === 'afac-prospect' ? 8 : 1);
+  }, [view, setOperation]);
+
   // No picker here — inherited from whatever month was last selected on the
   // Dashboard (see DASHBOARD_MONTH_FILTER_KEY there), so switching months on
   // the Dashboard and then opening a Tech Support raw view shows that same

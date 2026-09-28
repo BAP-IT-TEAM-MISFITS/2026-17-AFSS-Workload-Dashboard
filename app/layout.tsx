@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import AuthProvider from "./components/AuthProvider";
 import UserBar from "./components/UserBar";
+import { OperationBrandProvider } from "./components/OperationBrand";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -34,8 +35,10 @@ export default function RootLayout({
     >
       <body className="h-full flex flex-col">
           <AuthProvider>
-            <UserBar />
-            {children}
+            <OperationBrandProvider>
+              <UserBar />
+              {children}
+            </OperationBrandProvider>
           </AuthProvider>
         </body>
     </html>
