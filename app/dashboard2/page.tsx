@@ -957,6 +957,9 @@ export default function Dashboard2Page() {
       </div>
 
       <div className="workspace-heading">
+        <div className="heading-sparks masthead-sparks" aria-hidden="true">
+          {Array.from({ length: 7 }, (_, index) => <span key={index} />)}
+        </div>
         <div>
           <span className="workspace-kicker">AFSS / CAPACITY &amp; DEMAND</span>
           <h1 className="workspace-title">Workload overview</h1>

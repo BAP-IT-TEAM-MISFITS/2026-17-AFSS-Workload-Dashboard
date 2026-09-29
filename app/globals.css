@@ -206,7 +206,7 @@ body {
   color: #fff;
   background: radial-gradient(circle at 86% 160%, rgba(166,39,34,.4), transparent 34%),
     linear-gradient(105deg, #211014 0%, #451018 100%);
-  border-radius: 0 0 1rem 1rem;
+  border-radius: 0;
   box-shadow: 0 10px 24px rgba(25, 8, 12, .18);
   overflow: hidden;
 }
@@ -222,6 +222,7 @@ body {
   pointer-events: none;
 }
 .workspace-heading > * { position: relative; z-index: 1; }
+.workspace-heading > .heading-sparks { position: absolute; inset: 0; z-index: 0; }
 .workspace-kicker {
   display: block;
   color: #f1aa9c;
