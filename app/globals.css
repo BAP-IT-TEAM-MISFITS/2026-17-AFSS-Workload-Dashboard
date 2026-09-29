@@ -48,12 +48,49 @@ body {
   content: "";
   position: absolute;
   inset: 0;
+  z-index: 0;
   pointer-events: none;
   background: radial-gradient(circle at 22% -220%, transparent 0 310px, rgba(255,255,255,.055) 312px 314px, transparent 316px),
     radial-gradient(circle at 86% 130%, rgba(214,67,46,.17), transparent 33%);
+  animation: masthead-orbit 26s ease-in-out infinite alternate;
 }
 
-.app-masthead > * { position: relative; }
+.app-masthead::after {
+  content: "";
+  position: absolute;
+  inset: -25% -15%;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 26rem 10rem at 25% 50%, rgba(211,54,46,.14), transparent 72%);
+  animation: masthead-ember 20s ease-in-out infinite alternate;
+}
+
+.app-masthead > * { position: relative; z-index: 1; }
+
+.backlog-shell {
+  background-color: #1a0b0e;
+  background-image: radial-gradient(ellipse at center, rgba(155,31,43,.2), transparent 65%),
+    radial-gradient(ellipse at center, rgba(106,18,31,.2), transparent 65%);
+  background-repeat: no-repeat;
+  background-size: 85% 125%, 70% 110%;
+  background-position: -55% 15%, 150% 85%;
+  animation: backlog-glow 24s ease-in-out infinite alternate;
+}
+
+@keyframes masthead-orbit {
+  to { transform: translate3d(2%, 0, 0) scale(1.06); }
+}
+@keyframes masthead-ember {
+  from { transform: translate3d(-14%, 0, 0); opacity: .65; }
+  to { transform: translate3d(42%, 0, 0); opacity: 1; }
+}
+@keyframes backlog-glow {
+  to { background-position: -10% 70%, 105% 20%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-masthead::before, .app-masthead::after, .backlog-shell { animation: none; }
+}
 
 .masthead-identity, .masthead-logos, .masthead-account { display: flex; align-items: center; }
 .masthead-identity { gap: .85rem; min-width: 0; }
