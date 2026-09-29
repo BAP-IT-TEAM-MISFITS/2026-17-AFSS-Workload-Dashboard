@@ -28,10 +28,10 @@ const COMPANIES = [
 ] as const;
 
 const STATUS_ROWS = [
-  { key: "scheduled", label: "Scheduled Awaiting to be Done",             bg: "#166534", color: "#fff" },
-  { key: "awaiting",  label: "Awaiting Client Info",                       bg: "#2563eb", color: "#fff" },
-  { key: "tentative", label: "Tentative Awaiting Scheduling",              bg: "#92400e", color: "#fff" },
-  { key: "complete",  label: "Attendance Complete/Results To Be Released",  bg: "#64748b", color: "#fff" },
+  { key: "scheduled", label: "Scheduled Awaiting to be Done",             bg: "#355b4b", color: "#fff" },
+  { key: "awaiting",  label: "Awaiting Client Info",                       bg: "#943f45", color: "#fff" },
+  { key: "tentative", label: "Tentative Awaiting Scheduling",              bg: "#96512f", color: "#fff" },
+  { key: "complete",  label: "Attendance Complete/Results To Be Released",  bg: "#665363", color: "#fff" },
 ] as const;
 
 function s(v: unknown): string {
