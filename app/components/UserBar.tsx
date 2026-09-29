@@ -20,6 +20,9 @@ export default function UserBar() {
 
   return (
     <header className="app-masthead">
+      <div className="masthead-sparks" aria-hidden="true">
+        {Array.from({ length: 7 }, (_, index) => <span key={index} />)}
+      </div>
       <div className="masthead-identity">
         <span className="masthead-monogram" aria-hidden="true">AF</span>
         <div className="min-w-0">
