@@ -67,14 +67,14 @@ body {
 
 .app-masthead > * { position: relative; z-index: 1; }
 
-.masthead-sparks {
+.masthead-sparks, .auth-sparks {
   position: absolute;
   inset: 0;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
 }
-.masthead-sparks span {
+.masthead-sparks span, .auth-sparks span {
   position: absolute;
   width: 3px;
   height: 3px;
@@ -84,19 +84,20 @@ body {
   opacity: 0;
   animation: spark-rise 7s ease-in-out infinite;
 }
-.masthead-sparks span::before, .masthead-sparks span::after {
+.masthead-sparks span::before, .masthead-sparks span::after,
+.auth-sparks span::before, .auth-sparks span::after {
   content: "";
   position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
 }
-.masthead-sparks span::before {
+.masthead-sparks span::before, .auth-sparks span::before {
   width: 17px;
   height: 1px;
   background: linear-gradient(90deg, transparent, #ffd4aa, transparent);
 }
-.masthead-sparks span::after {
+.masthead-sparks span::after, .auth-sparks span::after {
   width: 1px;
   height: 13px;
   background: linear-gradient(transparent, #ffd4aa, transparent);
@@ -138,7 +139,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .app-masthead::before, .app-masthead::after, .backlog-shell { animation: none; }
-  .masthead-sparks span { animation: none; opacity: .25; }
+  .masthead-sparks span, .auth-sparks span { animation: none; opacity: .25; }
 }
 
 .masthead-identity, .masthead-logos, .masthead-account { display: flex; align-items: center; }
@@ -304,6 +305,23 @@ body {
   pointer-events: none;
 }
 .auth-screen > * { position: relative; z-index: 1; }
+.auth-screen > .auth-sparks { position: absolute; inset: 0; z-index: 0; }
+.auth-sparks span:nth-child(1) { left: 7%; top: 12%; animation-delay: -1.2s; }
+.auth-sparks span:nth-child(2) { left: 18%; top: 31%; animation-delay: -4.5s; animation-duration: 8s; }
+.auth-sparks span:nth-child(3) { left: 29%; top: 14%; animation-delay: -2.7s; }
+.auth-sparks span:nth-child(4) { left: 46%; top: 11%; animation-delay: -5.8s; animation-duration: 9s; }
+.auth-sparks span:nth-child(5) { left: 64%; top: 8%; animation-delay: -3.4s; }
+.auth-sparks span:nth-child(6) { left: 82%; top: 16%; animation-delay: -6.1s; animation-duration: 8.5s; }
+.auth-sparks span:nth-child(7) { left: 94%; top: 35%; animation-delay: -2s; }
+.auth-sparks span:nth-child(8) { left: 77%; top: 42%; animation-delay: -5.2s; animation-duration: 9.5s; }
+.auth-sparks span:nth-child(9) { left: 91%; top: 71%; animation-delay: -3.8s; }
+.auth-sparks span:nth-child(10) { left: 73%; top: 88%; animation-delay: -6.6s; animation-duration: 8s; }
+.auth-sparks span:nth-child(11) { left: 54%; top: 93%; animation-delay: -1.9s; }
+.auth-sparks span:nth-child(12) { left: 33%; top: 87%; animation-delay: -4.1s; animation-duration: 9s; }
+.auth-sparks span:nth-child(13) { left: 14%; top: 78%; animation-delay: -2.5s; }
+.auth-sparks span:nth-child(14) { left: 5%; top: 53%; animation-delay: -5.5s; animation-duration: 8.5s; }
+.auth-sparks span:nth-child(15) { left: 26%; top: 57%; animation-delay: -3.1s; }
+.auth-sparks span:nth-child(16) { left: 69%; top: 63%; animation-delay: -6.3s; animation-duration: 9.5s; }
 .auth-card { position: relative; overflow: hidden; background: #fffaf7; }
 .auth-card::before {
   content: "";

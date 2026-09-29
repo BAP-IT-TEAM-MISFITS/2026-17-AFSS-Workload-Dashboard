@@ -10,6 +10,7 @@ function LoginContent() {
   if (error === 'AccessDenied') {
     return (
       <div className="auth-screen min-h-screen flex items-center justify-center px-4">
+        <LoginSparks />
         <div className="auth-card border border-[#e8d8d5] border-t-4 border-t-[#c94437] rounded-2xl p-8 w-full max-w-md shadow-2xl text-center">
           <span className="auth-kicker">RED ADAIR / AFSS CONTROL DESK</span>
           <div className="w-16 h-16 bg-[#fff1eb] border border-[#e8d8d5] rounded-full flex items-center justify-center mx-auto mb-5">
@@ -58,6 +59,7 @@ function LoginContent() {
 
   return (
     <div className="auth-screen min-h-screen flex items-center justify-center px-4">
+      <LoginSparks />
       <div className="auth-card border border-[#e8d8d5] border-t-4 border-t-[#c94437] rounded-2xl p-8 w-full max-w-sm shadow-2xl">
         <span className="auth-kicker">RED ADAIR / AFSS CONTROL DESK</span>
         <div className="text-center mb-8">
@@ -90,6 +92,14 @@ function LoginContent() {
           <span className="text-[#9f202d]">Technical AFSS - Deployment</span> group.
         </p>
       </div>
+    </div>
+  )
+}
+
+function LoginSparks() {
+  return (
+    <div className="auth-sparks" aria-hidden="true">
+      {Array.from({ length: 16 }, (_, index) => <span key={index} />)}
     </div>
   )
 }
