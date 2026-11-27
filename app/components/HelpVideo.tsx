@@ -96,12 +96,12 @@ export default function HelpVideo() {
   }, [hint]);
 
   return <>
-    <button ref={button} type="button" className={`masthead-help ${hint ? "is-hint" : ""}`} onClick={open} aria-haspopup="dialog" aria-label="Watch the app introduction video" title="What is this app? Watch the 20-second introduction">?</button>
+    <button ref={button} type="button" className={`masthead-help ${hint ? "is-hint" : ""}`} onClick={open} aria-haspopup="dialog" aria-label="Watch the app introduction video" title="What is this app? Watch the 25-second introduction">?</button>
     <dialog ref={dialog} className="help-video" aria-label="AFSS Control Desk introduction"
       onCancel={event => { event.preventDefault(); close(); }}
       onClick={event => { if (event.target === dialog.current) close(); }}>
       <div className="help-video-head">
-        <strong>AFSS Control Desk in 20 seconds</strong>
+        <strong>AFSS Control Desk in 25 seconds</strong>
         <button type="button" onClick={close} aria-label="Close video">Close</button>
       </div>
       <div className="help-video-frame">
