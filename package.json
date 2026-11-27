@@ -6,7 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node scripts/accuracy.test.mjs && node scripts/workforce.test.mjs && node scripts/features.test.mjs",
+    "preview:local": "node scripts/local-preview.mjs",
+    "test:live": "node --test --test-concurrency=1 scripts/live.test.mjs",
+    "test:pass8": "node scripts/pass-at-k.mjs -k 8 --live"
   },
   "dependencies": {
     "@google-cloud/storage": "^7.19.0",

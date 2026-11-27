@@ -3,6 +3,7 @@ import { useSession, signOut } from 'next-auth/react'
 import { usePathname } from 'next/navigation'
 import Image from 'next/image'
 import { useOperationBrand } from './OperationBrand'
+import HelpVideo from './HelpVideo'
 
 const logos = {
   1: { src: '/logo-redmen.png', alt: 'Redmen Fire Protection Management', width: 439, height: 169 },
@@ -49,6 +50,7 @@ export default function UserBar() {
       <div className="masthead-account">
         <span className="masthead-account-label">SIGNED IN</span>
         <span className="truncate min-w-0">{session.user?.email}</span>
+        <HelpVideo />
         <button
           onClick={() => signOut({ callbackUrl: '/login' })}
           className="masthead-signout"

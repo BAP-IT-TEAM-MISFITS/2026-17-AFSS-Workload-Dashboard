@@ -6,7 +6,7 @@ import {
   readQaCache, writeQaCache,
   buildObItDeduped, buildQaDeduped,
   aggregateQA, getQADateTo,
-  getTentativeStaffIds, fetchAllScheduleBlocks, fetchJobDetailsMap,
+  getScheduleStaffIds, fetchAllScheduleBlocks, fetchJobDetailsMap,
   loadCcCache, saveCcCache, resolveUnknownCcNames,
   calcOtherBillable, calcInvestedTime,
   listOf, simGet, isAfssBlock, jobEstHours,
@@ -28,14 +28,14 @@ export async function GET(req: Request) {
 
   if (url.searchParams.get("debug") === "rawday") {
     const date = url.searchParams.get("date") ?? `${year}-${String(month).padStart(2,"0")}-05`;
-    const tentativeIds = await getTentativeStaffIds();
+    const staffIds = await getScheduleStaffIds();
     const allStaff = listOf(await simGet(`/api/v1.0/companies/1/staff/?pageSize=250&columns=ID,Name`));
     const { fetchDayBlocks } = await import("./core");
     const blocks = await fetchDayBlocks(date);
     const jobBlocks = blocks.filter(b => b.Type === "job");
     return NextResponse.json({
       date,
-      tentativeIdsFound: [...tentativeIds],
+      staffIdsFound: [...staffIds],
       totalStaffWithTentative: allStaff.filter(s => String(s.Name ?? "").toLowerCase().includes("tentative")).map(s => ({ id: s.ID, name: s.Name })),
       totalBlocksOnDate: blocks.length,
       jobBlocksOnDate: jobBlocks.length,
@@ -54,9 +54,9 @@ export async function GET(req: Request) {
   if (url.searchParams.get("debug") === "list" || url.searchParams.get("debug") === "pipeline") {
     scheduleCcIdRefresh();
     await refreshCcNames();
-    const tentativeIds = await getTentativeStaffIds();
+    const staffIds = await getScheduleStaffIds();
     const afssIds = _dynamicAfssIds;
-    const blockList    = await fetchAllScheduleBlocks(year, month, tentativeIds);
+    const blockList    = await fetchAllScheduleBlocks(year, month, staffIds);
     const jobIds       = [...new Set(blockList.map(b => b.jobId))];
     const ccCache      = await loadCcCache();
     for (const b of blockList) {
@@ -123,8 +123,10 @@ export async function GET(req: Request) {
   const nodc       = url.searchParams.get("excludeDatacom") === "1";
   const obItCached = await readObItCache(year, month, nodc);
   const obItFresh  = obItCached && (Date.now() - obItCached.ts < OB_IT_CACHE_TTL);
+  let stale = false;
   let obItData: { otherBillable: { jobs: number; hours: number; amount: number }; investedTime: { jobs: number; hours: number; amount: number } };
-  if (obItFresh && !force) {
+  let obItAt = obItCached?.ts ?? 0;
+  if (obItCached && obItFresh && !force) {
     obItData = obItCached.data;
   } else {
     // Always fetch live from SimPRO when cache is stale or forced.
@@ -133,22 +135,31 @@ export async function GET(req: Request) {
       await writeObItCache(year, month, built.regular, false);
       await writeObItCache(year, month, built.nodc,    true);
       obItData = nodc ? built.nodc : built.regular;
-    } catch {
-      obItData = obItCached?.data ?? { otherBillable: { jobs: 0, hours: 0, amount: 0 }, investedTime: { jobs: 0, hours: 0, amount: 0 } };
+      obItAt = Date.now();
+    } catch (err) {
+      console.error("[tech-support:obIt]", err instanceof Error ? err.stack : err);
+      if (!obItCached) return NextResponse.json({ error: "Technical support data is unavailable" }, { status: 503 });
+      obItData = obItCached.data;
+      stale = true;
     }
   }
 
   const qaCached = await readQaCache();
   const qaFresh  = qaCached && (Date.now() - qaCached.ts < QA_CACHE_TTL);
   let qaRawJobs: import("./core").QARawJob[];
-  if (qaFresh && !force) {
+  let qaAt = qaCached?.ts ?? 0;
+  if (qaCached && qaFresh && !force) {
     qaRawJobs = qaCached.data;
   } else {
     try {
       qaRawJobs = await buildQaDeduped(force);
       await writeQaCache(qaRawJobs);
-    } catch {
-      qaRawJobs = qaCached?.data ?? [];
+      qaAt = Date.now();
+    } catch (err) {
+      console.error("[tech-support:qa]", err instanceof Error ? err.stack : err);
+      if (!qaCached) return NextResponse.json({ error: "Quality assurance data is unavailable" }, { status: 503 });
+      qaRawJobs = qaCached.data;
+      stale = true;
     }
   }
 
@@ -158,6 +169,6 @@ export async function GET(req: Request) {
       investedTime:     obItData.investedTime,
       qualityAssurance: aggregateQA(qaRawJobs, dateTo),
     } satisfies TechSupportResponse,
-    { headers: { "Cache-Control": "no-store" } }
+    { headers: { "Cache-Control": "no-store", "X-AFSS-Stale": stale ? "1" : "0", "X-AFSS-Snapshot-At": String(Math.min(obItAt, qaAt)) } }
   );
 }

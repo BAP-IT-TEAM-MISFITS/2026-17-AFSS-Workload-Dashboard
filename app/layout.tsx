@@ -1,26 +1,21 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Barlow, Barlow_Condensed } from "next/font/google";
 import "./globals.css";
+import "./workspace.css";
+import "./service-record.css";
 import AuthProvider from "./components/AuthProvider";
 import UserBar from "./components/UserBar";
+import AppShell from "./components/AppShell";
 import { OperationBrandProvider } from "./components/OperationBrand";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+// Service Record type: Barlow for interface text, Barlow Condensed for
+// stamped figures, tabs and headings.
+const barlow = Barlow({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-ui" });
+const barlowCondensed = Barlow_Condensed({ subsets: ["latin"], weight: ["500", "600", "700", "800"], display: "swap", variable: "--font-stamp" });
 
 export const metadata: Metadata = {
-  title: "AFSS Backlog",
-  description: "AFSS job backlog tracker",
-  icons: {
-    icon: '/logo-fire-audits.png',
-  },
+  title: "AFSS Operations",
+  description: "Simpro operations, workload and auditor capacity",
 };
 
 export default function RootLayout({
@@ -31,13 +26,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`sr h-full antialiased ${barlow.variable} ${barlowCondensed.variable}`}
     >
       <body className="h-full flex flex-col">
           <AuthProvider>
             <OperationBrandProvider>
               <UserBar />
-              {children}
+              <AppShell>{children}</AppShell>
             </OperationBrandProvider>
           </AuthProvider>
         </body>

@@ -1,20 +1,20 @@
+import { isDashboardTechnician } from "../../lib/workforceMath";
 import { promises as fs } from "fs";
 import { join } from "path";
 import os from "os";
 import { gcsWrite, gcsRead } from "../../lib/gcsCache";
+import { fetchScheduleDay } from "../../lib/simproSchedules";
+import { getWorkforceRoster } from "../../lib/workforceSource";
 
 const BASE_URL = process.env.SIMPRO_BASE_URL;
 const TOKEN    = process.env.SIMPRO_TOKEN?.replace(/^﻿/, "").trim();
 const hdrs     = { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" };
 
-// Matches the SimPRO "Schedule Breakdown" technician selection the card is
-// reconciled against: Muhammad Soban (1581), Ryan Gordon (15) and Josh Roger
-// (1753); Muhammad's and Ryan's TENTATIVE placeholders are added dynamically.
-const TEAM_IDS = new Set<number>([1581, 15, 1753]);
+// Staff membership comes from the complete active Simpro roster.
 export const RATE = 100;
 
 export const OB_IT_CACHE_TTL = 5  * 60_000;
-export const QA_CACHE_TTL    = 60 * 60_000;
+export const QA_CACHE_TTL    = 5 * 60_000;
 
 // Cost centres the SimPRO Schedule Breakdown report deliberately leaves out —
 // everything else in SimPRO's setup cost-centre list counts.
@@ -153,7 +153,7 @@ export function scheduleCcIdRefresh(): void {
 
 export function obItCacheFile(year: number, month: number, nodc = false) {
   const tag = nodc ? "-nodc" : "";
-  return join(CACHE_DIR, `afss-tech-support-v113${tag}-${year}-${String(month).padStart(2, "0")}.json`);
+  return join(CACHE_DIR, `afss-tech-support-v115${tag}-${year}-${String(month).padStart(2, "0")}.json`);
 }
 export async function readObItCache(year: number, month: number, nodc = false): Promise<{ data: { otherBillable: TechSupportStats; investedTime: TechSupportStats }; ts: number } | null> {
   try { return JSON.parse(await fs.readFile(obItCacheFile(year, month, nodc), "utf-8")); } catch { return null; }
@@ -161,13 +161,13 @@ export async function readObItCache(year: number, month: number, nodc = false): 
 export async function writeObItCache(year: number, month: number, data: { otherBillable: TechSupportStats; investedTime: TechSupportStats }, nodc = false) {
   const tag = nodc ? "-nodc" : "";
   const json = JSON.stringify({ data, ts: Date.now() });
-  fs.writeFile(obItCacheFile(year, month, nodc), json, "utf-8").catch(() => {});
-  gcsWrite(`afss-tech-support-v113${tag}-${year}-${String(month).padStart(2, "0")}.json`, json);
+  await fs.writeFile(obItCacheFile(year, month, nodc), json, "utf-8");
+  gcsWrite(`afss-tech-support-v115${tag}-${year}-${String(month).padStart(2, "0")}.json`, json);
 }
 
 export function obItRawCacheFile(year: number, month: number, nodc = false) {
   const tag = nodc ? "-nodc" : "";
-  return join(CACHE_DIR, `afss-tech-support-raw-v1${tag}-${year}-${String(month).padStart(2, "0")}.json`);
+  return join(CACHE_DIR, `afss-tech-support-raw-v3${tag}-${year}-${String(month).padStart(2, "0")}.json`);
 }
 export async function readObItRawCache(year: number, month: number, nodc = false): Promise<{ data: { otherBillable: TechSupportRawRow[]; investedTime: TechSupportRawRow[] }; ts: number } | null> {
   try { return JSON.parse(await fs.readFile(obItRawCacheFile(year, month, nodc), "utf-8")); } catch { return null; }
@@ -176,7 +176,7 @@ export async function writeObItRawCache(year: number, month: number, data: { oth
   const tag = nodc ? "-nodc" : "";
   const json = JSON.stringify({ data, ts: Date.now() });
   fs.writeFile(obItRawCacheFile(year, month, nodc), json, "utf-8").catch(() => {});
-  gcsWrite(`afss-tech-support-raw-v1${tag}-${year}-${String(month).padStart(2, "0")}.json`, json);
+  gcsWrite(`afss-tech-support-raw-v3${tag}-${year}-${String(month).padStart(2, "0")}.json`, json);
 }
 
 export function qaCacheFile() { return join(CACHE_DIR, "afss-qa-v1.json"); }
@@ -185,7 +185,7 @@ export async function readQaCache(): Promise<{ data: QARawJob[]; ts: number } | 
 }
 export async function writeQaCache(data: QARawJob[]) {
   const json = JSON.stringify({ data, ts: Date.now() });
-  fs.writeFile(qaCacheFile(), json, "utf-8").catch(() => {});
+  await fs.writeFile(qaCacheFile(), json, "utf-8");
   gcsWrite("afss-qa-v1.json", json);
 }
 
@@ -203,43 +203,22 @@ export function listOf(d: unknown): Record<string, unknown>[] {
 export async function simGet(path: string): Promise<unknown> {
   for (let a = 0; a < 6; a++) {
     try {
-      const r = await fetch(`${BASE_URL}${path}`, { headers: hdrs, cache: "no-store" });
+      const r = await fetch(`${BASE_URL}${path}`, { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(20_000) });
       if (r.status === 429) { await sleep(1000 * Math.pow(2, a)); continue; }
       if (r.status >= 500) { await sleep(500 * (a + 1)); continue; }
-      if (!r.ok) return [];
+      if (!r.ok) throw new Error(`SimPRO ${r.status}: ${path}`);
       return r.json();
     } catch {
       if (a < 5) await sleep(500 * (a + 1));
     }
   }
-  return [];
+  throw new Error(`SimPRO request failed: ${path}`);
 }
 
 export async function fetchDayBlocks(date: string): Promise<Record<string, unknown>[]> {
-  const all: Record<string, unknown>[] = [];
-  let page = 1;
-  while (true) {
-    let fetched: Record<string, unknown>[] = [];
-    for (let a = 0; a < 4; a++) {
-      try {
-        const r = await fetch(
-          `${BASE_URL}/api/v1.0/companies/1/schedules/?pageSize=250&page=${page}&Date=${date}&expand=CostCenter`,
-          { headers: hdrs, cache: "no-store" }
-        );
-        if (r.status === 429) { await sleep(1000 * Math.pow(2, a)); continue; }
-        if (!r.ok) return all;
-        const d = await r.json();
-        fetched = Array.isArray(d) ? d : (d.Result ?? []);
-        break;
-      } catch {
-        if (a < 3) await sleep(500 * (a + 1));
-      }
-    }
-    all.push(...fetched);
-    if (fetched.length < 250) break;
-    page++;
-  }
-  return all;
+  // Simpro rejects expand=CostCenter on this endpoint ("Invalid expand found").
+  // ccName then comes back empty and callers already fall back to ccCache by ccId.
+  return fetchScheduleDay(1, date);
 }
 
 export function getFullMonthWeekdays(year: number, month: number): string[] {
@@ -300,27 +279,9 @@ export function getRemainingWeekdays(year: number, month: number): string[] {
   return days;
 }
 
-export async function getTentativeStaffIds(): Promise<Set<number>> {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const ids = new Set<number>();
-      let page = 1;
-      while (true) {
-        const staff = listOf(await simGet(`/api/v1.0/companies/1/staff/?pageSize=250&columns=ID,Name&page=${page}`));
-        for (const s of staff) {
-          const name = String(s.Name ?? "").toLowerCase();
-          if (name.includes("tentative") && (name.includes("muhammad") || name.includes("ryan g")))
-            ids.add(s.ID as number);
-        }
-        if (staff.length < 250) break;
-        page++;
-      }
-      return ids;
-    } catch {
-      if (attempt < 2) await sleep(2000 * (attempt + 1));
-    }
-  }
-  return new Set();
+export async function getScheduleStaffIds(): Promise<Set<number>> {
+  const roster = await getWorkforceRoster();
+  return new Set(roster.people.filter(person => isDashboardTechnician(person) && person.companies.includes(1)).map(person => person.staffIds[1]));
 }
 
 export type BlockInfo = { staffId: number; date: string; hours: number; jobId: string; ccId: number; ccName: string; sectionId: number };
@@ -352,8 +313,8 @@ export function isAfssBlock(b: BlockInfo, ccCache?: Map<number, string>, afssIds
   return afssIds.has(b.ccId);
 }
 
-export async function fetchAllScheduleBlocks(year: number, month: number, tentativeIds: Set<number>): Promise<BlockInfo[]> {
-  const allIds = new Set([...TEAM_IDS, ...tentativeIds]);
+export async function fetchAllScheduleBlocks(year: number, month: number, staffIds: Set<number>): Promise<BlockInfo[]> {
+  const allIds = staffIds;
   const days = getMonthWeekdays(year, month);
   const blockList: BlockInfo[] = [];
   const BATCH = 3;
@@ -389,11 +350,11 @@ export async function fetchJobDetailsMap(jobIds: string[]): Promise<Map<string, 
   for (let i = 0; i < jobIds.length; i += BATCH) {
     const batch = jobIds.slice(i, i + BATCH);
     const results = await Promise.all(
-      batch.map(id => simGet(`/api/v1.0/companies/1/jobs/${id}?columns=ID,Stage,Customer,Totals`).catch(() => null))
+      batch.map(id => simGet(`/api/v1.0/companies/1/jobs/${id}?columns=ID,Stage,Customer,Totals`))
     );
     for (let j = 0; j < batch.length; j++) {
       const raw = results[j];
-      if (!raw) continue;
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error(`Missing SimPRO job details: ${batch[j]}`);
       const d = raw as Record<string, unknown>;
       const job = (d.Result && typeof d.Result === "object" && !Array.isArray(d.Result))
         ? d.Result as Record<string, unknown> : d;
@@ -441,25 +402,28 @@ export async function resolveUnknownCcNames(blocks: BlockInfo[], ccCache: Map<nu
   for (const [ccId, { jobId, sectionId }] of toResolve) {
     await sleep(300);
     try {
-      const path = sectionId > 0
-        ? `/api/v1.0/companies/1/jobs/${jobId}/sections/${sectionId}/costCenters/`
-        : `/api/v1.0/companies/1/jobs/${jobId}/sections/?pageSize=250&expand=CostCenter`;
-      const raw = await simGet(path);
-      if (!raw) continue;
       let name = "";
       if (sectionId > 0) {
+        const raw = await simGet(`/api/v1.0/companies/1/jobs/${jobId}/sections/${sectionId}/costCenters/`);
         for (const cc of listOf(raw)) {
           const n = String((cc.CostCenter as Record<string,unknown>)?.Name ?? cc.Name ?? "").trim();
           if (n.length > 0) { name = n; break; }
         }
       } else {
-        for (const sect of listOf(raw)) {
-          const cc = sect.CostCenter as Record<string, unknown> | undefined;
-          if (!cc) continue;
-          const id = Number(cc.ID   ?? 0);
-          const n  = String(cc.Name ?? "").trim();
-          if (id === ccId && n.length > 0) { name = n; break; }
-          if (id > 0 && n.length > 0 && !ccCache.has(id)) ccCache.set(id, n);
+        // Simpro rejects expand=CostCenter here ("Invalid expand found"), so
+        // list sections unexpanded, then each section's cost centres directly.
+        const sections = listOf(await simGet(`/api/v1.0/companies/1/jobs/${jobId}/sections/?pageSize=250`));
+        for (const sect of sections) {
+          const sectId = Number(sect.ID ?? 0);
+          if (!sectId) continue;
+          const raw = await simGet(`/api/v1.0/companies/1/jobs/${jobId}/sections/${sectId}/costCenters/`);
+          for (const cc of listOf(raw)) {
+            const id = Number(cc.ID ?? 0);
+            const n  = String((cc.CostCenter as Record<string, unknown>)?.Name ?? cc.Name ?? "").trim();
+            if (id === ccId && n.length > 0) { name = n; break; }
+            if (id > 0 && n.length > 0 && !ccCache.has(id)) ccCache.set(id, n);
+          }
+          if (name.length > 0) break;
         }
       }
       if (name.length > 0) ccCache.set(ccId, name);
@@ -569,15 +533,17 @@ export function getQADateTo(year: number, month: number, all: boolean): string {
 let _cachedQaId: number | null | undefined = undefined;
 export async function resolvedQaId(): Promise<number | null> {
   if (_cachedQaId !== undefined) return _cachedQaId;
-  try {
-    const staff = listOf(await simGet(`/api/v1.0/companies/1/staff/?pageSize=250&columns=ID,Name`));
+  for (let page = 1; page <= 10; page++) {
+    const staff = listOf(await simGet(`/api/v1.0/companies/1/staff/?pageSize=250&columns=ID,Name&page=${page}`));
     for (const s of staff) {
       if (String(s.Name ?? "").toLowerCase().includes("quality assurance")) {
         _cachedQaId = s.ID as number;
         return _cachedQaId;
       }
     }
-  } catch {}
+    if (staff.length < 250) break;
+    if (page === 10) throw new Error("SimPRO staff list exceeds ten pages");
+  }
   _cachedQaId = null;
   return null;
 }
@@ -589,19 +555,12 @@ export async function fetchQualityAssurance(): Promise<QARawJob[]> {
   const cols = "ID,Totals,Technicians,DueDate,Customer";
   const seen = new Set<unknown>();
   let items: Record<string, unknown>[] = [];
-  try {
-    const first = listOf(await simGet(`/api/v1.0/companies/1/jobs/?pageSize=250&columns=${cols}&Stage=Pending&page=1`));
-    items = first;
-    if (first.length === 250) {
-      const extras = await Promise.all(
-        Array.from({ length: 9 }, (_, i) => i + 2).map(p =>
-          simGet(`/api/v1.0/companies/1/jobs/?pageSize=250&columns=${cols}&Stage=Pending&page=${p}`)
-            .then(listOf).catch((): Record<string, unknown>[] => [])
-        )
-      );
-      for (const page of extras) { items = items.concat(page); if (page.length < 250) break; }
-    }
-  } catch { return rawJobs; }
+  for (let page = 1; page <= 10; page++) {
+    const batch = listOf(await simGet(`/api/v1.0/companies/1/jobs/?pageSize=250&columns=${cols}&Stage=Pending&page=${page}`));
+    items = items.concat(batch);
+    if (batch.length < 250) break;
+    if (page === 10) throw new Error("SimPRO QA jobs exceed ten pages");
+  }
   for (const job of items) {
     if (seen.has(job.ID)) continue;
     const techs = job.Technicians as Record<string, unknown>[] | undefined;
@@ -620,10 +579,10 @@ export async function fetchQualityAssurance(): Promise<QARawJob[]> {
 export const _obItInFlight = new Map<string, Promise<{ regular: { otherBillable: TechSupportStats; investedTime: TechSupportStats }; nodc: { otherBillable: TechSupportStats; investedTime: TechSupportStats } }>>();
 export function buildObItDeduped(year: number, month: number, forceNew = false) {
   const key = `${year}-${month}`;
-  if (forceNew) _obItInFlight.delete(key);
+
   let p = _obItInFlight.get(key);
   if (!p) {
-    p = buildObIt(year, month).finally(() => _obItInFlight.delete(key));
+    p = buildObIt(year, month, forceNew).finally(() => _obItInFlight.delete(key));
     _obItInFlight.set(key, p);
   }
   return p;
@@ -638,11 +597,11 @@ function addStats(a: TechSupportStats, b: TechSupportStats): TechSupportStats {
 }
 
 async function buildBlocksAndJobMap(year: number, month: number): Promise<{ blockList: BlockInfo[]; jobMap: Map<string, Record<string, unknown>>; ccCache: Map<number, string>; afssIds: Set<number> }> {
-  const tentativeIds = await getTentativeStaffIds();
+  const staffIds = await getScheduleStaffIds();
   scheduleCcIdRefresh();
   await refreshCcNames();
   const afssIds = _dynamicAfssIds;
-  const blockList = await fetchAllScheduleBlocks(year, month, tentativeIds);
+  const blockList = await fetchAllScheduleBlocks(year, month, staffIds);
   const jobIds    = [...new Set(blockList.map(b => b.jobId))];
   const ccCache = await loadCcCache();
   for (const b of blockList) {
@@ -669,7 +628,7 @@ async function buildBlocksAndJobMapCached(year: number, month: number, force = f
     if (hit && Date.now() - hit.ts < OB_IT_CACHE_TTL) return hit.data;
   }
   let p = _blocksJobMapInFlight.get(key);
-  if (!p || force) {
+  if (!p) {
     p = buildBlocksAndJobMap(year, month).finally(() => _blocksJobMapInFlight.delete(key));
     _blocksJobMapInFlight.set(key, p);
   }
@@ -704,7 +663,7 @@ async function buildObItRaw(year: number, month: number, excludeDatacom = false,
         otherBillable: [...prev.otherBillable, ...otherBillable],
         investedTime:  [...prev.investedTime,  ...investedTime],
       };
-    } catch { /* proceed with target-month-only rows */ }
+    } catch { throw new Error(`Unable to complete cumulative raw totals for ${year}-${month}`); }
   }
 
   return { otherBillable, investedTime };
@@ -713,7 +672,7 @@ async function buildObItRaw(year: number, month: number, excludeDatacom = false,
 const _obItRawInFlight = new Map<string, Promise<{ otherBillable: TechSupportRawRow[]; investedTime: TechSupportRawRow[] }>>();
 function buildObItRawDeduped(year: number, month: number, excludeDatacom: boolean, forceNew = false) {
   const key = `${year}-${month}-${excludeDatacom ? "nodc" : "dc"}`;
-  if (forceNew) _obItRawInFlight.delete(key);
+
   let p = _obItRawInFlight.get(key);
   if (!p) {
     p = buildObItRaw(year, month, excludeDatacom, forceNew).finally(() => _obItRawInFlight.delete(key));
@@ -740,8 +699,8 @@ export async function getObItRaw(year: number, month: number, excludeDatacom = f
   }
 }
 
-async function buildObIt(year: number, month: number): Promise<{ regular: { otherBillable: TechSupportStats; investedTime: TechSupportStats }; nodc: { otherBillable: TechSupportStats; investedTime: TechSupportStats } }> {
-  const { blockList, jobMap, ccCache, afssIds } = await buildBlocksAndJobMapCached(year, month);
+async function buildObIt(year: number, month: number, force = false): Promise<{ regular: { otherBillable: TechSupportStats; investedTime: TechSupportStats }; nodc: { otherBillable: TechSupportStats; investedTime: TechSupportStats } }> {
+  const { blockList, jobMap, ccCache, afssIds } = await buildBlocksAndJobMapCached(year, month, force);
   const regular = {
     otherBillable: calcOtherBillable(blockList, jobMap, ccCache, false, afssIds),
     investedTime:  calcInvestedTime(blockList, jobMap, ccCache, false, afssIds),
@@ -770,16 +729,16 @@ async function buildObIt(year: number, month: number): Promise<{ regular: { othe
     let curNodc = await readObItCache(prevYear, prevMonth, true);
     // A stale predecessor-month cache would bake already-past days into the
     // future-month total — treat it the same as a missing one.
-    if (curReg  && Date.now() - curReg.ts  > OB_IT_CACHE_TTL) curReg  = null;
-    if (curNodc && Date.now() - curNodc.ts > OB_IT_CACHE_TTL) curNodc = null;
+    if (curReg  && (force || Date.now() - curReg.ts  > OB_IT_CACHE_TTL)) curReg  = null;
+    if (curNodc && (force || Date.now() - curNodc.ts > OB_IT_CACHE_TTL)) curNodc = null;
     if (!curReg || !curNodc) {
       try {
-        const curBuilt = await buildObItDeduped(prevYear, prevMonth);
+        const curBuilt = await buildObItDeduped(prevYear, prevMonth, force);
         await writeObItCache(prevYear, prevMonth, curBuilt.regular, false);
         await writeObItCache(prevYear, prevMonth, curBuilt.nodc,    true);
         curReg  = { data: curBuilt.regular, ts: Date.now() };
         curNodc = { data: curBuilt.nodc,    ts: Date.now() };
-      } catch { /* proceed with target-month-only data */ }
+      } catch { throw new Error(`Unable to complete cumulative support totals for ${year}-${month}`); }
     }
     if (curReg) {
       regular.otherBillable = addStats(curReg.data.otherBillable, regular.otherBillable);
@@ -795,8 +754,8 @@ async function buildObIt(year: number, month: number): Promise<{ regular: { othe
 }
 
 export let _qaInFlight: Promise<QARawJob[]> | null = null;
-export function buildQaDeduped(forceNew = false): Promise<QARawJob[]> {
-  if (forceNew) _qaInFlight = null;
+export function buildQaDeduped(_forceNew = false): Promise<QARawJob[]> {
+
   if (!_qaInFlight) {
     _qaInFlight = fetchQualityAssurance().finally(() => { _qaInFlight = null; });
   }

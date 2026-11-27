@@ -1,5 +1,5 @@
 export async function register() {
-  if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NODE_ENV !== "development") {
+  if (process.env.AFSS_LOCAL_ONLY !== "1" && process.env.NEXT_RUNTIME === "nodejs" && process.env.NODE_ENV !== "development") {
     const { warmAll } = await import("./app/lib/simpro");
     const { warmLeave } = await import("./app/api/leave/core");
     const { warmTechSupport } = await import("./app/api/tech-support/core");
@@ -12,5 +12,39 @@ export async function register() {
       await warmAll();
       await Promise.allSettled([warmLeave(), warmTechSupport(), warmAfacProspect()]);
     })().catch(e => console.error("[warmup] failed:", e));
+  }
+
+  // Local preview: there is no Cloud Scheduler, so keep the five-minute source
+  // caches refreshed from a timer. Pages then open on current data instead of
+  // the first visitor after expiry waiting on Simpro (Auditor capacity included).
+  // Read-only GET requests,
+  // one run at a time, every four minutes.
+  if (process.env.AFSS_LOCAL_ONLY === "1" && process.env.NEXT_RUNTIME === "nodejs") {
+    const scope = globalThis as typeof globalThis & { afssKeepWarmStarted?: boolean };
+    if (scope.afssKeepWarmStarted) return;
+    scope.afssKeepWarmStarted = true;
+    const { warmAll } = await import("./app/lib/simpro");
+    const { warmTechSupport } = await import("./app/api/tech-support/core");
+    const { warmAfacProspect } = await import("./app/api/afac-prospect/core");
+    const { getWorkforceMonth } = await import("./app/lib/workforceSource");
+    const sydneyMonth = () => new Intl.DateTimeFormat("en-CA", { timeZone: process.env.SIMPRO_TIME_ZONE ?? "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()).slice(0, 7);
+    let running = false;
+    const run = async () => {
+      if (running) return;
+      running = true;
+      try {
+        await warmAll();
+        // AFAC entries are refreshed once older than three minutes so they
+        // never reach the five-minute expiry between runs.
+        await Promise.allSettled([warmTechSupport(), warmAfacProspect(3 * 60_000)]);
+        // Auditor capacity for the current month, so the page opens on a
+        // snapshot under five minutes old (served while it refreshes).
+        await getWorkforceMonth(sydneyMonth()).catch(error => console.error("[keep-warm] capacity:", error instanceof Error ? error.message : error));
+      } catch (error) {
+        console.error("[keep-warm] refresh failed:", error instanceof Error ? error.message : error);
+      } finally { running = false; }
+    };
+    setTimeout(run, 5_000).unref();
+    setInterval(run, 4 * 60_000).unref();
   }
 }

@@ -602,8 +602,8 @@ const html = `<!DOCTYPE html>
 </body>
 </html>`;
 
-// Write HTML to temp file
-const htmlPath = join(process.cwd(), "scripts", "docs-temp.html");
+// Save the HTML alongside the generated PDF
+const htmlPath = join(process.cwd(), "docs", "AFSS-System-Documentation.html");
 writeFileSync(htmlPath, html, "utf-8");
 
 const browser = await puppeteer.launch({
@@ -612,7 +612,7 @@ const browser = await puppeteer.launch({
 const page = await browser.newPage();
 await page.setContent(html, { waitUntil: "networkidle0" });
 
-const outputPath = join(process.cwd(), "AFSS-System-Documentation.pdf");
+const outputPath = join(process.cwd(), "docs", "AFSS-System-Documentation.pdf");
 await page.pdf({
   path: outputPath,
   format: "A4",

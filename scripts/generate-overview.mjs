@@ -705,7 +705,7 @@ npm run dev                         # starts on http://localhost:3000</pre>
 </body>
 </html>`;
 
-const htmlPath = join(process.cwd(), "scripts", "overview-temp.html");
+const htmlPath = join(process.cwd(), "docs", "AFSS-System-Overview.html");
 writeFileSync(htmlPath, html, "utf-8");
 
 const browser = await puppeteer.launch({
@@ -715,7 +715,7 @@ const browser = await puppeteer.launch({
 const page = await browser.newPage();
 await page.setContent(html, { waitUntil: "networkidle0" });
 
-const outputPath = join(process.cwd(), "AFSS-System-Overview.pdf");
+const outputPath = join(process.cwd(), "docs", "AFSS-System-Overview.pdf");
 
 await page.pdf({
   path: outputPath,
