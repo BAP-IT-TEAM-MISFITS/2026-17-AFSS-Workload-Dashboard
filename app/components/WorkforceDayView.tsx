@@ -5,6 +5,7 @@ import Sparks from "./Sparks";
 import AuditorCalendar from "./AuditorCalendar";
 import RefreshCountdown from "./RefreshCountdown";
 import { query } from "../lib/clientQuery";
+import { addMonths } from "../lib/calendarMath";
 import type { WorkforceRow, WorkforceSnapshot } from "../lib/workforceTypes";
 
 function thisMonth() { return new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()).slice(0, 7); }
@@ -80,8 +81,9 @@ export default function WorkforceDayView({ embedded = false }: { embedded?: bool
     <div className="workforce-toolbar application-panel">
       <div className="workforce-period-controls">
       <label>Schedule month<input type="month" value={date} onChange={event => { if (event.target.value) { setDate(event.target.value); setFollowToday(false); setPage(0); } }} /></label>
+      <button type="button" onClick={() => { setDate(addMonths(thisMonth(), -1)); setFollowToday(false); setPage(0); }} aria-pressed={!followToday && date === addMonths(thisMonth(), -1)}>Previous month</button>
       <button type="button" onClick={() => { setDate(thisMonth()); setFollowToday(true); setPage(0); }} aria-pressed={followToday}>This month</button>
-      <button type="button" disabled={loading} onClick={() => void refreshAction.current?.(true)}>Sync now</button>
+      <button type="button" disabled={loading || !!current?.archived} title={current?.archived ? "Past months show the saved copy and cannot be re-synced" : undefined} onClick={() => void refreshAction.current?.(true)}>Sync now</button>
       </div>
       <div className="workforce-filter-controls">
       <label>Company<select value={company} onChange={event => updateFilter(() => setCompany(event.target.value))}><option value="all">All companies</option>{current?.companies.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
@@ -92,7 +94,7 @@ export default function WorkforceDayView({ embedded = false }: { embedded?: bool
     </div>
     <div className="workforce-record-status">
     <div className="workforce-sync" role="status" aria-live="polite">{loading ? (current ? "Refreshing Simpro data…" : "Retrieving the three auditors and their schedules. The first sync can take a few minutes…") : current ? `Schedules: ${timestamp(current.fetchedAt)} · Workforce: ${timestamp(current.rosterFetchedAt)}` : "Waiting for Simpro"}<span>Schedules checked every minute · Workforce refreshed every 5 minutes · {current?.timezone ?? "Australia/Sydney"}</span></div>
-    {current && <p className="workforce-history-note">DATACOM excluded: {current.excludedDatacomAllocations ?? 0} booking entries. {current.archived ? "Saved past-month record; automatic polling keeps this record unchanged. Use Sync now to save a refreshed revision." : current.savedAt ? "Monthly record saved locally." : "Monthly record has not been saved yet."} {current.savedAt ? `Saved: ${timestamp(current.savedAt)}.` : ""}</p>}
+    {current && <p className="workforce-history-note">DATACOM excluded: {current.excludedDatacomAllocations ?? 0} booking entries. {current.archived ? "Saved copy of a past month, kept by this app. It does not change if Simpro later edits or deletes these schedules." : current.savedAt ? "This month is saved by the app as it changes." : "Monthly record has not been saved yet."} {current.savedAt ? `Saved: ${timestamp(current.savedAt)}.` : ""}</p>}
     {!!current?.savedMonths?.length && <label className="workforce-saved-months">Saved months <select aria-label="Saved months" value={current.savedMonths.includes(date) ? date : ""} onChange={event => { if (event.target.value) { setDate(event.target.value); setFollowToday(false); setPage(0); } }}><option value="">Select a saved month</option>{current.savedMonths.map(month => <option key={month} value={month}>{month}</option>)}</select></label>}
     </div>
     {error && <div className="workforce-warning" role="alert">{error} {current ? `Last complete snapshot: ${timestamp(current.fetchedAt)}.` : "No capacity totals are available."}</div>}
@@ -116,7 +118,7 @@ export default function WorkforceDayView({ embedded = false }: { embedded?: bool
       {pages > 1 && <div className="workforce-pagination"><span>{people.length ? `${activePage * 50 + 1}–${Math.min((activePage + 1) * 50, people.length)} of ${people.length}` : "0 people"}</span><div><button type="button" disabled={activePage === 0} onClick={() => setPage(activePage - 1)}>Previous</button><span>Page {activePage + 1} of {pages}</span><button type="button" disabled={activePage >= pages - 1} onClick={() => setPage(activePage + 1)}>Next</button></div></div>}
     </section>
     <AuditorCalendar />
-    <details className="report-note workforce-method"><summary>How monthly capacity is calculated</summary><p>Read-only Simpro schedules. The working allowance is user-confirmed: 8 hours per auditor per weekday in the full selected month. Remaining hours = monthly allowance minus Simpro scheduled job and activity hours, with a minimum of zero; excess bookings are shown separately. Leave, breaks and holidays reduce remaining hours when scheduled as activities. Overlapping bookings are flagged and retain their reported hours. Simpro scheduling windows are separate from the daily allowance. DATACOM cost-centre bookings are excluded from hours, counts and overlap warnings. This is capacity for the included work, not total free time in the Simpro calendar. Saved monthly records and earlier revisions are retained locally. These are scheduled hours, not actual worked or paid hours.</p></details>
+    <details className="report-note workforce-method"><summary>How monthly capacity is calculated</summary><p>Read-only Simpro schedules. The working allowance is user-confirmed: 8 hours per auditor per weekday in the full selected month. Remaining hours = monthly allowance minus Simpro scheduled job and activity hours, with a minimum of zero; excess bookings are shown separately. Leave, breaks and holidays reduce remaining hours when scheduled as activities. Overlapping bookings are flagged and retain their reported hours. Simpro scheduling windows are separate from the daily allowance. DATACOM cost-centre bookings are excluded from hours, counts and overlap warnings. This is capacity for the included work, not total free time in the Simpro calendar. The app keeps its own saved copy of every month, with earlier revisions retained. Past months show that copy and are not re-read from Simpro, so later edits or deletions in Simpro do not change them. These are scheduled hours, not actual worked or paid hours.</p></details>
   </div>;
 }
 

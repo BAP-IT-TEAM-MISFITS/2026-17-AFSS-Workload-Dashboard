@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { query } from "../lib/clientQuery";
-import { calendarWeeks, DAY_ALLOWANCE, freeWeekdays, monthsFrom, summarizeDay, type DaySummary } from "../lib/calendarMath";
+import { addMonths, calendarWeeks, DAY_ALLOWANCE, freeWeekdays, monthsFrom, summarizeDay, type DaySummary } from "../lib/calendarMath";
 import type { WorkforceSnapshot } from "../lib/workforceTypes";
 
-const MONTHS_SHOWN = 4; // this month + the next three
+const MONTHS_SHOWN = 5; // last month, this month + the next three
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const sydneyToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const monthLabel = (month: string, style: "long" | "short" = "long") => new Date(`${month}-01T00:00:00`).toLocaleDateString("en-AU", { month: style, year: "numeric" });
@@ -22,11 +22,12 @@ const STATUS_TEXT: Record<DaySummary["status"], string> = {
 };
 
 // Leave-planning calendar: pick an auditor to see booked hours per day for
-// this month and the next three. Read-only; uses the same capacity data.
+// last month, this month and the next three. Read-only; uses the same capacity data.
 export default function AuditorCalendar() {
   const today = sydneyToday();
-  const months = useMemo(() => monthsFrom(today.slice(0, 7), MONTHS_SHOWN), [today]);
-  const [month, setMonth] = useState(months[0]);
+  const thisMonth = today.slice(0, 7);
+  const months = useMemo(() => monthsFrom(addMonths(thisMonth, -1), MONTHS_SHOWN), [thisMonth]);
+  const [month, setMonth] = useState(thisMonth);
   const [auditor, setAuditor] = useState("");
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
@@ -72,14 +73,14 @@ export default function AuditorCalendar() {
   const person = snapshot?.people.find(p => p.key === auditor) ?? null;
   const allocations = useMemo(() => person?.allocations ?? [], [person]);
   const weeks = useMemo(() => calendarWeeks(month), [month]);
-  const free = useMemo(() => auditor && snapshot ? freeWeekdays(month, allocations, holidaySet).filter(d => d >= today) : [], [auditor, snapshot, month, allocations, holidaySet, today]);
+  const free = useMemo(() => auditor && snapshot ? freeWeekdays(month, allocations, holidaySet).filter(d => month < thisMonth || d >= today) : [], [auditor, snapshot, month, allocations, holidaySet, today]);
   const monthBooked = allocations.reduce((s, a) => s + (a.hours ?? 0), 0);
   const detail = selectedDay && auditor ? summarizeDay(selectedDay, allocations, holidaySet) : null;
   const holidayName = (d: string) => { const x = holidays.find(item => item.date === d); return x ? (x.localName || x.name || "Public holiday") : ""; };
 
   return <section className="application-panel auditor-calendar" aria-labelledby="auditor-calendar-title">
     <div className="panel-heading"><div><h2 id="auditor-calendar-title">Auditor calendar</h2></div><span className="workforce-count">{monthLabel(months[0], "short")} – {monthLabel(months[months.length - 1], "short")}</span></div>
-    <p className="workforce-explanation">Choose an auditor to see booked hours on each day, this month and the next three. Use it to check free days before approving leave.</p>
+    <p className="workforce-explanation">Choose an auditor to see booked hours on each day, from last month to three months ahead. Use it to check free days before approving leave.</p>
 
     <div className="cal-controls">
       <label>Auditor
@@ -96,7 +97,7 @@ export default function AuditorCalendar() {
     {auditor && person && <div className="cal-summary" role="status">
       <strong>{person.name}</strong>
       <span>{h(monthBooked)} booked in {monthLabel(month)}</span>
-      <span>{free.length} free weekday{free.length === 1 ? "" : "s"} {month === months[0] ? "left " : ""}this month</span>
+      <span>{free.length} free weekday{free.length === 1 ? "" : "s"} {month === thisMonth ? "left this month" : month < thisMonth ? "that month" : "this month"}</span>
     </div>}
     {auditor && snapshot && !person && <div className="cal-summary" role="status">No schedule data for this auditor in {monthLabel(month)}.</div>}
     {loading === month && <div className="cal-loading" role="status">Loading {monthLabel(month)} schedules from Simpro. The first load can take up to a minute…</div>}

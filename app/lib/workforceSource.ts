@@ -258,10 +258,26 @@ async function getWorkforcePeriod(date: string, force = false, month?: string): 
     try { previous = await readSavedMonth(month); }
     catch { historyWarnings.push("Saved history could not be read. Existing files have been preserved."); }
   }
-  const currentMonth = new Intl.DateTimeFormat("en-CA", { timeZone: process.env.SIMPRO_TIME_ZONE ?? "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()).slice(0, 7);
-  if (month && month < currentMonth && previous?.savedAt && !force) {
+  const sydneyDate = (at: number | Date) => new Intl.DateTimeFormat("en-CA", { timeZone: process.env.SIMPRO_TIME_ZONE ?? "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+  const today = sydneyDate(new Date());
+  const currentMonth = today.slice(0, 7);
+  // Past months are locked to the app's saved copy, so later edits or
+  // deletions in Simpro never change them (Sync now included). The one
+  // exception is a single closing copy: if the saved copy was taken while the
+  // month was still running, it is refreshed once in the first three days
+  // after the month ends so the last bookings are included.
+  if (month && month < currentMonth && previous?.savedAt) {
+    const takenDuringMonth = sydneyDate(previous.fetchedAt).slice(0, 7) <= month;
+    const [y, m] = month.split("-").map(Number);
+    const closeBy = new Date(Date.UTC(y, m, 3)).toISOString().slice(0, 10); // 3rd of the next month
+    const closing = takenDuringMonth && today <= closeBy && !state.pending.has(date) && (state.retryAfter.get(date) ?? 0) <= Date.now();
+    if (closing) getFreshPeriod(date, true, month, previous, historyWarnings).catch(() => {}); // background; served on the next poll
     return { ...previous, archived: true, savedMonths: await listSavedMonths().catch(() => []) };
   }
+  return getFreshPeriod(date, force, month, previous, historyWarnings);
+}
+
+async function getFreshPeriod(date: string, force: boolean, month: string | undefined, previous: WorkforceSnapshot | undefined, historyWarnings: string[]): Promise<WorkforceSnapshot> {
   if (!force && (state.retryAfter.get(date) ?? 0) > Date.now()) {
     if (previous) return { ...previous, stale: true, error: "Simpro refresh failed. Retrying automatically." };
     throw new Error("Simpro is temporarily unavailable. Retrying automatically.");

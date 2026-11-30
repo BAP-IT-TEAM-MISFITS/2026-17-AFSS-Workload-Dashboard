@@ -143,15 +143,17 @@ test('DATACOM bookings are removed before totals, counts, overlaps and history a
   const archived = await restarted.getWorkforceMonth('2020-11');
   assert.equal(archived.archived, true);
   assert.equal(archived.people[0].remainingHours, 166);
-  const failedRefresh = await restarted.getWorkforceMonth('2020-11', true);
-  assert.equal(failedRefresh.stale, true);
-  assert.equal(saved.people[0].remainingHours, 166, 'Failed refresh must not overwrite history');
+  const forced = await restarted.getWorkforceMonth('2020-11', true);
+  assert.equal(forced.archived, true, 'Sync now on a past month keeps the saved copy');
+  assert.equal(forced.people[0].remainingHours, 166);
+  assert.equal(saved.people[0].remainingHours, 166, 'A past month is never re-read from Simpro');
 });
 
 test('monthly history survives reload, retains revisions, skips identical content and rejects stale saves', async () => {
   const directory = await fs.mkdtemp(path.join(tmpdir(), 'afss-history-test-'));
   const require = createRequire(import.meta.url);
-  const history = () => load('app/lib/workforceHistory.ts', { require: name => name === './workforceMath' ? math : require(name), process: { env: { AFSS_WORKFORCE_HISTORY_DIR: directory } } });
+  const gcsOff = { gcsEnabled: () => false, gcsList: async () => [], gcsReadStrict: async () => null, gcsWrite: async () => false };
+  const history = () => load('app/lib/workforceHistory.ts', { require: name => name === './workforceMath' ? math : name === './gcsCache' ? gcsOff : require(name), process: { env: { AFSS_WORKFORCE_HISTORY_DIR: directory } } });
   try {
     const store = history();
     const snapshot = { month: '2020-11', date: '2020-11-01', filterVersion: store.WORKFORCE_FILTER_VERSION, stale: false, fetchedAt: 1, people: [], companies: [], workingDays: 21 };
@@ -171,6 +173,35 @@ test('monthly history survives reload, retains revisions, skips identical conten
     await fs.rm(directory, { recursive: true, force: true });
   }
 });
+test('a past month keeps the app copy after Simpro deletes its schedules', async () => {
+  // Saved on 30 Nov 2020 with one booking; Simpro later returns nothing.
+  const saved = { month: '2020-11', date: '2020-11-01', filterVersion: 'monthly-no-datacom-v1', stale: false, fetchedAt: Date.parse('2020-11-30T01:00:00Z'), savedAt: 1, warnings: [], companies: [], people: [{ key: 'p', name: 'Ryan', allocations: [{ key: 'a' }], remainingHours: 150 }] };
+  let simproCalls = 0;
+  const history = { WORKFORCE_FILTER_VERSION: 'monthly-no-datacom-v1', readSavedMonth: async () => saved, listSavedMonths: async () => ['2020-11'], saveMonth: async () => { throw new Error('must not save'); } };
+  const lateClock = class extends Date { constructor(...a) { super(...(a.length ? a : [Date.parse('2020-12-20T01:00:00Z')])); } static now() { return Date.parse('2020-12-20T01:00:00Z'); } };
+  const source = sourceWith(async () => { simproCalls++; return response([]); }, lateClock, history);
+  for (const force of [false, true]) {
+    const result = await source.getWorkforceMonth('2020-11', force);
+    assert.equal(result.archived, true);
+    assert.equal(result.people[0].allocations.length, 1, 'saved booking still shown');
+  }
+  assert.equal(simproCalls, 0, 'Simpro is not asked about a closed month');
+});
+
+test('a closing copy is taken once, in the background, just after the month ends', async () => {
+  const saved = { month: '2020-11', date: '2020-11-01', filterVersion: 'monthly-no-datacom-v1', stale: false, fetchedAt: Date.parse('2020-11-29T01:00:00Z'), savedAt: 1, warnings: [], companies: [], people: [{ key: 'p', name: 'Ryan', allocations: [], remainingHours: 150 }] };
+  let simproCalls = 0;
+  const history = { WORKFORCE_FILTER_VERSION: 'monthly-no-datacom-v1', readSavedMonth: async () => saved, listSavedMonths: async () => ['2020-11'], saveMonth: async snapshot => ({ ...snapshot, savedAt: 2 }) };
+  const at = Date.parse('2020-12-01T01:00:00Z'); // 1 Dec, Sydney
+  const clock = class extends Date { constructor(...a) { super(...(a.length ? a : [at])); } static now() { return at; } };
+  const source = sourceWith(async () => { simproCalls++; return response([]); }, clock, history);
+  const first = await source.getWorkforceMonth('2020-11');
+  assert.equal(first.archived, true);
+  assert.equal(first.savedAt, 1, 'saved copy served straight away');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(simproCalls > 0, 'closing copy requested');
+});
+
 test('monthly allowance counts weekdays including leap years and subtracts bookings before clamping', () => {
   assert.equal(math.monthDates('2028-02').length, 29);
   assert.throws(() => math.monthDates('2026-13'));

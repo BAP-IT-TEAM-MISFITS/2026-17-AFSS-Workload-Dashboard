@@ -117,10 +117,10 @@ test('auditor capacity returns people for the month', async () => {
   assert.equal(typeof body.stale, 'boolean');
 });
 
-test('auditor calendar months (this month + next three) return the three auditors', async () => {
+test('auditor calendar months (last month, this month + next three) return the three auditors', async () => {
   const start = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
   const [y, m] = start.split('-').map(Number);
-  for (let i = 0; i < 4; i++) {
+  for (let i = -1; i < 4; i++) {
     const d = new Date(Date.UTC(y, m - 1 + i, 1));
     const month = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
     const { body } = await json(`/api/workforce?month=${month}`, { timeout: 180_000 });

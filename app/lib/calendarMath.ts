@@ -12,6 +12,13 @@ export function monthsFrom(start: string, count: number): string[] {
   });
 }
 
+// "2026-12" moved by `delta` months, e.g. addMonths("2027-01", -1) = "2026-12".
+export function addMonths(month: string, delta: number): string {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
 // Sunday-first weeks for a month; days outside the month are null.
 export function calendarWeeks(month: string): (string | null)[][] {
   const [y, m] = month.split("-").map(Number);

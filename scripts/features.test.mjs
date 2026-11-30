@@ -246,6 +246,12 @@ test('calendar shows this month and the next three, across the year end', () => 
   assert.deepEqual(plainJson(cal.monthsFrom('2026-12', 4)), ['2026-12', '2027-01', '2027-02', '2027-03']);
 });
 
+test('previous month steps back across the year start', () => {
+  assert.equal(cal.addMonths('2026-12', -1), '2026-11');
+  assert.equal(cal.addMonths('2027-01', -1), '2026-12');
+  assert.equal(cal.addMonths('2026-12', 1), '2027-01');
+});
+
 test('calendar weeks start on Sunday and hold every day of the month once', () => {
   const nov = cal.calendarWeeks('2026-11'); // 1 Nov 2026 is a Sunday
   assert.equal(nov[0][0], '2026-11-01');
