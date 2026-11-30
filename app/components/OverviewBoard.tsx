@@ -62,6 +62,6 @@ export default function OverviewBoard({ rows, ready, stale, period }: Props) {
       <Link href="/capacity"><span>Plan auditor capacity</span><Arrow /></Link>
       <Link href="/support"><span>Explore support work</span><Arrow /></Link>
     </nav>
-    <p className="ov-note">Figures use the existing dashboard calculations and filters. Workload value includes estimates and is not a measure of payments received. The same job can appear in more than one work category.</p>
+    <p className="ov-note">Values include estimates, not payments received. A job can appear in more than one category.</p>
   </div>;
 }

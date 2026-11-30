@@ -84,7 +84,6 @@ export function summarizePerson(person: WorkforcePerson, date: string, allocatio
   const known = configured.filter((value): value is Interval[] => value !== null);
   const fingerprints = new Set(known.map(value => JSON.stringify(value)));
   const availabilityKnown = known.length === configured.length && fingerprints.size === 1;
-  if (known.length !== configured.length) issues.push("Simpro working windows are unavailable; the confirmed daily working-hours allowance is used.");
   if (fingerprints.size > 1) issues.push("Availability differs between companies");
   const availability = availabilityKnown ? known[0] : [];
   const occupied = allocations.flatMap(allocation => allocation.intervals);

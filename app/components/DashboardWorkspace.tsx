@@ -629,7 +629,7 @@ export default function DashboardWorkspace({ view = "overview" }: { view?: Dashb
           disabled={syncing || loading || techRefreshing}
           onClick={() => { load(true, true); loadAfacProspect(true, monthFilter); loadTechSupport(true, monthFilter); }}
           className="shrink-0 px-2 py-1 rounded border border-neutral-300 text-xs bg-white disabled:opacity-50"
-          title="Fetch current SimPRO data. Automatic checks run every 90 seconds with a five-minute cache."
+          title="Fetch the latest Simpro data"
         >Refresh all data</button>
         <select
           aria-label="Reporting period"
@@ -687,7 +687,7 @@ export default function DashboardWorkspace({ view = "overview" }: { view?: Dashb
             {totalBlock(total, ready)}
             {rows.map(({ row, stats }) => statusBlock(row, stats, ready))}
           </section>)}
-          <p className="report-note">Status groups and totals follow the existing report. The attendance-complete row retains its existing zero-value treatment. Use Jobs to inspect individual records.</p>
+          <p className="report-note">Open Jobs to see individual records.</p>
         </div>;
       })()}
       {view === "demand" && (() => {
@@ -792,7 +792,7 @@ export default function DashboardWorkspace({ view = "overview" }: { view?: Dashb
               </div>
             </article>
           </section>
-          <p className="report-note">Supply hours for audits use the same 8-hour-per-weekday allowance as Auditor capacity. Technical team supply is a manually entered figure, saved for every visitor. Demand follows the current Workload, Support work and AFAC prospect totals for the selected period. Negative figures in brackets mean supply is greater than demand.</p>
+          <p className="report-note">Audit supply is 8 h per auditor per weekday. Technical supply is entered by hand. Figures in brackets mean spare capacity.</p>
         </div>;
       })()}
       {view === "support" && <div className="support-cards">
@@ -801,7 +801,7 @@ export default function DashboardWorkspace({ view = "overview" }: { view?: Dashb
           { title: "Invested time", description: "Training, courses and non-billable technical assignments.", data: itData },
           { title: "Quality assurance", description: "Quality assurance workload included in the current report.", data: qaData },
         ].map(item => <section className="application-panel support-card" key={item.title}><h2>{item.title}</h2><p>{item.description}</p><dl className="support-metrics"><div><dt>Jobs</dt><dd>{item.data?.jobs ?? "—"}</dd></div><div><dt>Hours</dt><dd>{item.data?.hours.toFixed(1) ?? "—"}</dd></div><div><dt>Value</dt><dd>{item.data ? fmtAmt(item.data.amount) : "—"}</dd></div></dl></section>)}
-        <p className="report-note">Values use the current reporting rules. Open Jobs and select a raw-data view for the underlying records.</p>
+        <p className="report-note">Open Jobs for the underlying records.</p>
       </div>}
     </div>
   );

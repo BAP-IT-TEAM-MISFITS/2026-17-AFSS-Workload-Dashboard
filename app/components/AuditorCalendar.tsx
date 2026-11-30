@@ -80,7 +80,7 @@ export default function AuditorCalendar() {
 
   return <section className="application-panel auditor-calendar" aria-labelledby="auditor-calendar-title">
     <div className="panel-heading"><div><h2 id="auditor-calendar-title">Auditor calendar</h2></div><span className="workforce-count">{monthLabel(months[0], "short")} – {monthLabel(months[months.length - 1], "short")}</span></div>
-    <p className="workforce-explanation">Choose an auditor to see booked hours on each day, from last month to three months ahead. Use it to check free days before approving leave.</p>
+    <p className="workforce-explanation">Pick an auditor to see booked hours per day. Handy before approving leave.</p>
 
     <div className="cal-controls">
       <label>Auditor
@@ -100,7 +100,7 @@ export default function AuditorCalendar() {
       <span>{free.length} free weekday{free.length === 1 ? "" : "s"} {month === thisMonth ? "left this month" : month < thisMonth ? "that month" : "this month"}</span>
     </div>}
     {auditor && snapshot && !person && <div className="cal-summary" role="status">No schedule data for this auditor in {monthLabel(month)}.</div>}
-    {loading === month && <div className="cal-loading" role="status">Loading {monthLabel(month)} schedules from Simpro. The first load can take up to a minute…</div>}
+    {loading === month && <div className="cal-loading" role="status">Loading {monthLabel(month)}…</div>}
     {error && <div className="workforce-warning" role="alert">{error}</div>}
 
     <div className="cal-scroll">
@@ -142,6 +142,6 @@ export default function AuditorCalendar() {
         <div className="allocation-time"><strong>{a.hours == null ? "Hours unknown" : h(a.hours)}</strong><small>{a.intervals.length ? a.intervals.map(([s, e]) => `${clock(s)}–${clock(e)}`).join(", ") : "Times not available"}</small></div>
       </li>)}</ul> : <p>No bookings on this day.</p>}
     </div>}
-    <p className="cal-note">Booked hours are Simpro schedules (jobs and activities such as leave), excluding DATACOM. Overlapping bookings are added together. Public holidays are NSW.</p>
+    <p className="cal-note">Simpro bookings, DATACOM excluded. Overlaps both count. NSW public holidays.</p>
   </section>;
 }

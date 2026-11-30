@@ -47,6 +47,6 @@ export default function OperationsSummary({ view, companies, total, sources, rea
         </div>}
       </section>
     </div>
-    <div className="report-note"><span aria-hidden="true" className="shrink-0 mt-0.5"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2" /><path d="M8 7.2v4M8 4.9v.1" /></svg></span><p>These views use the existing dashboard calculations and filters. Workload value includes estimates and is not a measure of payments received. Combined workload counts can include the same job in more than one work category.</p></div>
+    <div className="report-note"><span aria-hidden="true" className="shrink-0 mt-0.5"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2" /><path d="M8 7.2v4M8 4.9v.1" /></svg></span><p>Values include estimates, not payments received. A job can appear in more than one category.</p></div>
   </div>;
 }
