@@ -21,7 +21,6 @@ export default function WorkforceDayView({ embedded = false }: { embedded?: bool
   const [loading, setLoading] = useState(true);
   const [company, setCompany] = useState("all");
   const [search, setSearch] = useState("");
-  const [kind, setKind] = useState("all");
   const [scheduledOnly, setScheduledOnly] = useState(false);
   const [page, setPage] = useState(0);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -61,10 +60,9 @@ export default function WorkforceDayView({ embedded = false }: { embedded?: bool
   const current = snapshot?.month === date ? snapshot : snapshots.get(date) ?? null;
   const people = useMemo(() => (current?.people ?? []).filter(person =>
     (company === "all" || person.companies.includes(Number(company))) &&
-    (kind === "all" || person.type === kind) &&
     (!scheduledOnly || person.allocations.length > 0) &&
     `${person.name} ${person.position} ${person.id}`.toLowerCase().includes(search.toLowerCase())
-  ), [current, company, kind, scheduledOnly, search]);
+  ), [current, company, scheduledOnly, search]);
   const total = (field: "allocatedHours" | "remainingHours") => people.reduce((sum, person) => sum + (person[field] ?? 0), 0);
   const unknownFree = people.filter(person => person.remainingHours == null).length;
   const unknownAllocated = people.filter(person => person.allocatedHours === null).length;
@@ -75,6 +73,8 @@ export default function WorkforceDayView({ embedded = false }: { embedded?: bool
   const companyName = (id: number) => current?.companies.find(item => item.id === id)?.name ?? String(id);
   const timestamp = (value: number) => new Date(value).toLocaleString("en-AU", { timeZone: current?.timezone ?? "Australia/Sydney", dateStyle: "medium", timeStyle: "short" });
   const Title = embedded ? "h2" : "h1";
+  // "this month" for the current month, "in November 2026" for any other.
+  const inMonth = date === thisMonth() ? "this month" : `in ${new Date(`${date}-01T00:00:00`).toLocaleDateString("en-AU", { month: "long", year: "numeric" })}`;
 
   return <div className={`dashboard-workspace workforce-workspace ${embedded ? "embedded-workforce" : ""}`}>
     <header className="page-introduction"><div><Title>Monthly auditor capacity</Title><p>Monthly schedules for Muhammad Soban, Ryan Gordon and Josh Roger. Based on 8 hours per weekday, excluding DATACOM bookings.</p></div><div className="intro-badges"><span className="connected-badge">Automatic sync</span>{current && !current.archived && <RefreshCountdown snapshotAt={new Date(current.fetchedAt)} windowMs={(current?.refreshSeconds ?? 60) * 1000} onDue={() => void refreshAction.current?.()} />}</div></header>
@@ -87,7 +87,6 @@ export default function WorkforceDayView({ embedded = false }: { embedded?: bool
       </div>
       <div className="workforce-filter-controls">
       <label>Company<select value={company} onChange={event => updateFilter(() => setCompany(event.target.value))}><option value="all">All companies</option>{current?.companies.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-      <label>Workforce<select value={kind} onChange={event => updateFilter(() => setKind(event.target.value))}><option value="all">Employees &amp; contractors</option><option value="employee">Employees</option><option value="contractor">Contractors</option></select></label>
       <label className="workforce-search">Find a person<input type="search" placeholder="Name, role or staff ID" value={search} onChange={event => updateFilter(() => setSearch(event.target.value))} /></label>
       <label className="scheduled-filter"><input type="checkbox" checked={scheduledOnly} onChange={event => updateFilter(() => setScheduledOnly(event.target.checked))} /> With allocations only</label>
       </div>
@@ -101,15 +100,15 @@ export default function WorkforceDayView({ embedded = false }: { embedded?: bool
     {current?.warnings.map(warning => <div className="workforce-warning" key={warning}>{warning}</div>)}
     <div className="metric-grid workforce-metrics">
       <div className="metric-card"><div className="metric-label">People in this view</div><strong>{current ? people.length.toLocaleString() : "—"}</strong><p>Auditors matching the selected filters.</p></div>
-      <div className="metric-card"><div className="metric-label">Scheduled this month</div><strong>{current ? hours(unknownAllocated ? null : total("allocatedHours")) : "—"}</strong><p>{unknownAllocated ? `${hours(total("allocatedHours"))} known; ${unknownAllocated} auditors have missing scheduled hours.` : "Job and activity hours recorded in Simpro."}</p></div>
-      <div className="metric-card metric-2"><Sparks count={8} /><div className="metric-label">Remaining this month</div><strong>{current ? hours(unknownFree ? null : total("remainingHours")) : "—"}</strong><p>{unknownFree ? `${hours(total("remainingHours"))} known; remaining hours are unknown for ${unknownFree} auditors.` : "Monthly working allowance minus scheduled hours."}</p></div>
+      <div className="metric-card"><div className="metric-label">Scheduled {inMonth}</div><strong>{current ? hours(unknownAllocated ? null : total("allocatedHours")) : "—"}</strong><p>{unknownAllocated ? `${hours(total("allocatedHours"))} known; ${unknownAllocated} auditors have missing scheduled hours.` : "Job and activity hours recorded in Simpro."}</p></div>
+      <div className="metric-card metric-2"><Sparks count={8} /><div className="metric-label">Remaining {inMonth}</div><strong>{current ? hours(unknownFree ? null : total("remainingHours")) : "—"}</strong><p>{unknownFree ? `${hours(total("remainingHours"))} known; remaining hours are unknown for ${unknownFree} auditors.` : "Monthly working allowance minus scheduled hours."}</p></div>
     </div>
     <section className="application-panel">
       <div className="panel-heading"><div><h2>Monthly schedule</h2></div><span className="workforce-count">{current ? `${people.length} people · ${current.companies.length} source companies` : "Loading…"}</span></div>
       <p className="workforce-explanation">Open an auditor to view allocations. Hours include all companies for each selected person.</p>
       <div className="panel-table-scroll">
         <table className="workforce-table"><caption className="sr-only">Simpro workforce for {date}. Values are scheduled hours, not timesheet actuals.</caption>
-          <thead><tr><th scope="col">Auditor / resource</th><th scope="col">Monthly working hours</th><th scope="col">Job hours</th><th scope="col">Activities &amp; other</th><th scope="col">Remaining this month</th><th scope="col">Schedule</th></tr></thead>
+          <thead><tr><th scope="col">Auditor / resource</th><th scope="col">Monthly working hours</th><th scope="col">Job hours</th><th scope="col">Activities &amp; other</th><th scope="col">Remaining {inMonth}</th><th scope="col">Schedule</th></tr></thead>
           <tbody>{visible.map(person => <WorkforcePersonRows key={person.key} person={person} expanded={expanded === person.key} onToggle={() => setExpanded(expanded === person.key ? null : person.key)} companyName={companyName} />)}
             {!visible.length && <tr><td colSpan={6} className="workforce-empty">{loading && !current ? "Loading workforce…" : !current ? "Simpro data is unavailable. Retrying automatically." : "No people match these filters."}</td></tr>}
           </tbody>

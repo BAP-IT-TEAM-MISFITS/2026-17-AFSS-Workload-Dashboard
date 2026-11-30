@@ -140,7 +140,7 @@ body { font-family: var(--font-geist-sans); background: #faf6f2; color: #34241f;
 .application-sidebar { height: calc(100dvh - 88px); }
 .workforce-toolbar { display: grid; gap: 16px; padding: 16px 20px; }
 .workforce-period-controls { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; }
-.workforce-filter-controls { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(160px, 1fr) minmax(170px, 1.2fr) auto; gap: 14px; align-items: end; border-top: 1px solid #eee3d9; padding-top: 14px; }
+.workforce-filter-controls { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(200px, 1.4fr) auto; gap: 14px; align-items: end; border-top: 1px solid #eee3d9; padding-top: 14px; }
 .workforce-toolbar label { min-width: 0; }
 .workforce-toolbar select { width: 100%; max-width: none; }
 .workforce-toolbar .workforce-search { min-width: 0; }
